@@ -47,12 +47,10 @@
           </p>
           <div class="topic-pills">
             <span class="topic-pill">Properties</span>
+            <span class="topic-pill">Light–Matter</span>
             <span class="topic-pill">Components</span>
-            <span class="topic-pill">Active Medium</span>
-            <span class="topic-pill">Pumping</span>
             <span class="topic-pill">Metastable State</span>
             <span class="topic-pill">Population Inversion</span>
-            <span class="topic-pill">Optical Resonator</span>
           </div>
           <div class="presenter-card">
             <strong>Salman Irshad</strong>
@@ -307,169 +305,12 @@
     </section>
 
     <!-- ======================================================================
-         SLIDE 5: ACTIVE MEDIUM (THE OPTICAL GAIN HOST)
+         SLIDE 5: METASTABLE STATE (THE ENERGY RESERVOIR)
          ====================================================================== -->
-    <section class="slide" data-core-index="4" data-title="Active Medium" data-sub="Solid • Gas • Semiconductor • Liquid Dye">
+    <section class="slide" data-core-index="4" data-title="Metastable State" data-sub="Atomic Energy Waiting Room (τ ≈ 10⁻³ s)">
       <header class="slide-header">
         <div>
-          <div class="slide-kicker"><span class="kicker-dot"></span> 04 • Optical Gain Host</div>
-          <h2 class="slide-title">Active Medium</h2>
-        </div>
-        <div class="slide-meta-pill">Determines Output Wavelength &lambda;</div>
-      </header>
-
-      <div class="slide-grid">
-        <div class="glass-card info-panel">
-          <div class="info-scroll">
-            <p class="lead-copy">
-              The gain material that amplifies light and sets the <strong>laser color (&lambda;)</strong>.
-            </p>
-
-            <div class="eq-box emerald">
-              <span>Active Material &rArr; Fixed &lambda;</span>
-              <span class="eq-tag">Gain</span>
-            </div>
-
-            <div class="feature-list">
-              <div class="feature-item">
-                <div class="feature-head">
-                  <span class="feature-title" id="s5-spec-name">Solid-State: Ruby &amp; Nd:YAG</span>
-                  <span class="feature-eq" id="s5-spec-lambda">694.3 nm / 1064 nm</span>
-                </div>
-                <p class="feature-desc" id="s5-spec-desc">
-                  Ruby crystal doped with Cr<sup>3+</sup> ions for high pulse power.
-                </p>
-              </div>
-
-              <div class="feature-item">
-                <div class="feature-head">
-                  <span class="feature-title">Key Takeaway</span>
-                  <span class="feature-eq cyan">Color</span>
-                </div>
-                <p class="feature-desc" id="s5-spec-extra">
-                  Energy gap (E<sub>2</sub> &minus; E<sub>1</sub>) fixes the laser's exact wavelength.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="glass-card sim-panel">
-          <div class="sim-controls">
-            <div class="pill-group" id="s5-med-tabs">
-              <button class="pill-btn active" data-med="solid">Solid-State</button>
-              <button class="pill-btn" data-med="gas">Gas (He-Ne)</button>
-              <button class="pill-btn" data-med="semi">Semiconductor</button>
-              <button class="pill-btn" data-med="dye">Liquid / Dye</button>
-            </div>
-            <div class="slider-control" id="s5-dye-wrap" style="display:none; max-width:230px;">
-              <span class="slider-label">Tune &lambda;</span>
-              <input type="range" id="s5-dye-slider" min="520" max="650" value="590" />
-              <span class="slider-val" id="s5-dye-val">590nm</span>
-            </div>
-          </div>
-          <div class="sim-canvas-wrap sim-3d-target">
-            <div class="hud-overlay-top">
-              <span class="hud-pill" id="hud-s5">RUBY CRYSTAL (Cr³⁺ : Al₂O₃) • 694.3 nm</span>
-              <button class="hud-reset-btn">Reset 3D View</button>
-            </div>
-            <div class="hud-overlay-bottom">
-              <span class="hud-pill subtle">Drag to Orbit 3D Hardware • Scroll to Zoom</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ======================================================================
-         SLIDE 6: PUMPING MECHANISMS
-         ====================================================================== -->
-    <section class="slide" data-core-index="5" data-title="Pumping Mechanisms" data-sub="Optical • Electrical • Injection • Chemical">
-      <header class="slide-header">
-        <div>
-          <div class="slide-kicker"><span class="kicker-dot"></span> 05 • Energy Excitation</div>
-          <h2 class="slide-title">Pumping Mechanisms</h2>
-        </div>
-        <div class="slide-meta-pill">External Energy Supply</div>
-      </header>
-
-      <div class="slide-grid">
-        <div class="glass-card info-panel">
-          <div class="info-scroll">
-            <p class="lead-copy">
-              Supplying external energy to lift atoms from <strong>E<sub>1</sub></strong> to <strong>E<sub>2</sub></strong>:
-            </p>
-
-            <div class="feature-list" id="s6-method-cards">
-              <div class="feature-item interactive active-amber" data-pump="optical">
-                <div class="feature-head">
-                  <span class="feature-title">1. Optical Pumping</span>
-                  <span class="feature-eq amber">Ruby • Nd:YAG</span>
-                </div>
-                <p class="feature-desc">Bright flashlamp light excites solid crystals.</p>
-              </div>
-
-              <div class="feature-item interactive" data-pump="discharge">
-                <div class="feature-head">
-                  <span class="feature-title">2. Electrical Discharge</span>
-                  <span class="feature-eq cyan">He-Ne • CO<sub>2</sub></span>
-                </div>
-                <p class="feature-desc">High-voltage electrons collide with gas atoms.</p>
-              </div>
-
-              <div class="feature-item interactive" data-pump="injection">
-                <div class="feature-head">
-                  <span class="feature-title">3. P-N Injection</span>
-                  <span class="feature-eq">GaAs Diode</span>
-                </div>
-                <p class="feature-desc">Direct electric current in a diode chip.</p>
-              </div>
-
-              <div class="feature-item interactive" data-pump="chemical">
-                <div class="feature-head">
-                  <span class="feature-title">4. Chemical Pumping</span>
-                  <span class="feature-eq emerald">HF / DF</span>
-                </div>
-                <p class="feature-desc">Exothermic chemical reaction powers the medium.</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="glass-card sim-panel">
-          <div class="sim-controls">
-            <div class="pill-group" id="s6-pump-tabs">
-              <button class="pill-btn active-amber" data-pump="optical">Optical</button>
-              <button class="pill-btn" data-pump="discharge">Discharge</button>
-              <button class="pill-btn" data-pump="injection">P-N Injection</button>
-              <button class="pill-btn" data-pump="chemical">Chemical</button>
-            </div>
-            <div class="slider-control">
-              <span class="slider-label">Pump Energy</span>
-              <input type="range" id="s6-power-slider" min="0" max="100" value="65" />
-              <span class="slider-val" id="s6-power-val">65%</span>
-            </div>
-          </div>
-          <div class="sim-canvas-wrap sim-3d-target">
-            <div class="hud-overlay-top">
-              <span class="hud-pill" id="hud-s6">OPTICAL PUMPING • EXCITED FRACTION: 65%</span>
-              <button class="hud-reset-btn">Reset 3D View</button>
-            </div>
-            <div class="hud-overlay-bottom">
-              <span class="hud-pill subtle">Drag to Orbit 3D • Adjust Pump Energy</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ======================================================================
-         SLIDE 7: METASTABLE STATE (THE ENERGY RESERVOIR)
-         ====================================================================== -->
-    <section class="slide" data-core-index="6" data-title="Metastable State" data-sub="Atomic Energy Waiting Room (τ ≈ 10⁻³ s)">
-      <header class="slide-header">
-        <div>
-          <div class="slide-kicker"><span class="kicker-dot"></span> 06 • Atomic Lifetime</div>
+          <div class="slide-kicker"><span class="kicker-dot"></span> 04 • Atomic Lifetime</div>
           <h2 class="slide-title">Metastable State</h2>
         </div>
         <div class="slide-meta-pill">100,000&times; Longer Residence Time</div>
@@ -533,12 +374,12 @@
     </section>
 
     <!-- ======================================================================
-         SLIDE 8: POPULATION INVERSION (N2 > N1)
+         SLIDE 6: POPULATION INVERSION (N2 > N1)
          ====================================================================== -->
-    <section class="slide" data-core-index="7" data-title="Population Inversion" data-sub="Non-Equilibrium Optical Gain (N₂ > N₁)">
+    <section class="slide" data-core-index="5" data-title="Population Inversion" data-sub="Non-Equilibrium Optical Gain (N₂ > N₁)">
       <header class="slide-header">
         <div>
-          <div class="slide-kicker"><span class="kicker-dot"></span> 07 • Core Lasing Condition</div>
+          <div class="slide-kicker"><span class="kicker-dot"></span> 05 • Core Lasing Condition</div>
           <h2 class="slide-title">Population Inversion</h2>
         </div>
         <div class="status-banner eq-state" id="s8-status-badge">
@@ -611,147 +452,49 @@
     </section>
 
     <!-- ======================================================================
-         SLIDE 9: OPTICAL RESONATOR (FABRY-PÉROT CAVITY)
+         SLIDE 7: THANK YOU & Q&A
          ====================================================================== -->
-    <section class="slide" data-core-index="8" data-title="Optical Resonator" data-sub="Fabry-Pérot Cavity & Standing Waves">
-      <header class="slide-header">
-        <div>
-          <div class="slide-kicker"><span class="kicker-dot"></span> 08 • Positive Feedback Cavity</div>
-          <h2 class="slide-title">Optical Resonator</h2>
-        </div>
-        <div class="slide-meta-pill">Fabry-P&eacute;rot Cavity</div>
-      </header>
-
-      <div class="slide-grid">
-        <div class="glass-card info-panel">
-          <div class="info-scroll">
-            <p class="lead-copy">
-              Two facing mirrors bounce light back and forth to <strong>amplify</strong> it.
-            </p>
-
-            <div class="eq-box">
-              <span>L = m ( &lambda; / 2 )</span>
-              <span class="eq-tag">Standing Wave</span>
-            </div>
-
-            <div class="feature-list">
-              <div class="feature-item">
-                <div class="feature-head">
-                  <span class="feature-title">1. Mirror Pair</span>
-                  <span class="feature-eq cyan">100% / ~95%</span>
-                </div>
-                <p class="feature-desc">M<sub>1</sub> reflects 100%; M<sub>2</sub> lets ~5% out as the beam.</p>
-              </div>
-
-              <div class="feature-item">
-                <div class="feature-head">
-                  <span class="feature-title">2. Straight-Line Filter</span>
-                  <span class="feature-eq emerald">Axial Only</span>
-                </div>
-                <p class="feature-desc">Stray angled photons escape; straight ones multiply.</p>
-              </div>
-
-              <div class="feature-item">
-                <div class="feature-head">
-                  <span class="feature-title">3. Standing Waves</span>
-                  <span class="feature-eq amber">m Half-Waves</span>
-                </div>
-                <p class="feature-desc">Only exact resonant wavelengths survive inside L.</p>
-              </div>
-            </div>
+    <section class="slide" data-core-index="6" data-title="Thank You & Q&A" data-sub="Closing Note & Discussion">
+      <div class="hero-content-wrap" style="min-height: 100%; height: auto; padding: 12px 0;">
+        <div class="hero-card" style="max-width: 720px;">
+          <div class="hero-badge">
+            <span class="kicker-dot"></span>
+            End of Presentation &bull; Q&amp;A
           </div>
-        </div>
-
-        <div class="glass-card sim-panel">
-          <div class="sim-controls">
-            <div class="slider-control">
-              <span class="slider-label">Harmonic Mode (m)</span>
-              <input type="range" id="s9-mode-slider" min="3" max="10" step="1" value="6" />
-              <span class="slider-val" id="s9-mode-val">m = 6</span>
-            </div>
-            <button class="action-btn primary" id="s9-wave-toggle">Standing Wave: ON</button>
-          </div>
-          <div class="sim-canvas-wrap sim-3d-target">
-            <div class="hud-overlay-top">
-              <span class="hud-pill" id="hud-s9">RESONANCE: L = 6(λ/2) • 7 NODES</span>
-              <button class="hud-reset-btn">Reset 3D View</button>
-            </div>
-            <div class="hud-overlay-bottom">
-              <span class="hud-pill subtle">Drag to Orbit 3D Fabry-Pérot Cavity</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ======================================================================
-         SLIDE 10: COMPLETE LASER ACTION CYCLE & Q&A
-         ====================================================================== -->
-    <section class="slide" data-core-index="9" data-title="Complete Laser Cycle & Q&A" data-sub="End-to-End Simulator & Discussion">
-      <header class="slide-header">
-        <div>
-          <div class="slide-kicker"><span class="kicker-dot"></span> 09 • Complete Synthesis</div>
-          <h2 class="slide-title">Complete Laser Action Cycle</h2>
-        </div>
-        <div class="slide-meta-pill">Salman Irshad • B.Tech CSE</div>
-      </header>
-
-      <div class="slide-stack">
-        <div class="glass-card sim-panel" style="flex:1; min-height: 270px;">
-          <div class="sim-controls">
-            <div class="pill-group" id="s10-stage-pills">
-              <button class="pill-btn active-amber" data-stage="1">1. Pump Energy</button>
-              <button class="pill-btn" data-stage="2">2. Metastable Build-Up</button>
-              <button class="pill-btn" data-stage="3">3. Population Inversion</button>
-              <button class="pill-btn" data-stage="4">4. Resonator Output</button>
-            </div>
-            <button class="action-btn primary" id="s10-fire-toggle">Fire Laser: CONTINUOUS</button>
-          </div>
-          <div class="sim-canvas-wrap sim-3d-target">
-            <div class="hud-overlay-top">
-              <span class="hud-pill" id="hud-s10">STAGE 4: RESONATOR AMPLIFICATION → COHERENT LASER BEAM</span>
-              <button class="hud-reset-btn">Reset 3D View</button>
-            </div>
-            <div class="hud-overlay-bottom">
-              <span class="hud-pill subtle">Drag to Orbit Complete 3D Optical Bench</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="finale-bottom">
-          <div class="glass-card recap-grid">
+          <h2 class="hero-title" style="font-size: clamp(44px, 6.5vw, 76px);">Thank You</h2>
+          <p class="hero-subtitle">
+            Thank you for your attention. Questions &amp; discussion are welcome!
+          </p>
+          <div class="recap-grid" style="width: 100%; padding: 4px 0; text-align: left;">
             <div class="recap-pill-card">
-              <h4>Properties</h4>
-              <p>Pure color, in-phase, straight, intense.</p>
+              <h4>Properties &amp; Quantum</h4>
+              <p>Monochromatic, coherent, directional &amp; stimulated emission.</p>
             </div>
             <div class="recap-pill-card">
-              <h4>3 Core Parts</h4>
-              <p>Active Medium + Pump + Mirrors (M<sub>1</sub> &amp; M<sub>2</sub>).</p>
+              <h4>3 Core Components</h4>
+              <p>Active Medium + Pumping System + Mirrors (M<sub>1</sub> &amp; M<sub>2</sub>).</p>
             </div>
             <div class="recap-pill-card">
-              <h4>Metastable &amp; Inversion</h4>
-              <p>Atoms wait in E<sub>2</sub> so N<sub>2</sub> &gt; N<sub>1</sub>.</p>
+              <h4>Metastable State</h4>
+              <p>Long-lived E<sub>2</sub> waiting room (&tau; &approx; 10<sup>&minus;3</sup> s) stores atoms.</p>
             </div>
             <div class="recap-pill-card">
-              <h4>Output Beam</h4>
-              <p>Stimulated clones resonate at L = m(&lambda;/2).</p>
+              <h4>Population Inversion</h4>
+              <p>N<sub>2</sub> &gt; N<sub>1</sub> enables net optical amplification.</p>
             </div>
           </div>
-
-          <div class="glass-card closing-card">
-            <div>
-              <div class="slide-kicker" style="margin-bottom:4px;"><span class="kicker-dot"></span> Q&amp;A</div>
-              <h3 style="font-size:24px; letter-spacing:-0.02em; margin-bottom:4px;">Thank You — Questions?</h3>
-              <p class="lead-copy" style="font-size:13px;">
-                <strong>Salman Irshad</strong> • B.Tech CSE (26048112007)
-              </p>
-            </div>
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <button class="action-btn primary" id="s10-open-wb">
-                + Open White Page for Q&amp;A
-              </button>
-              <button class="action-btn" id="s10-restart">Restart Deck</button>
-            </div>
+          <div class="presenter-card">
+            <strong>Salman Irshad</strong>
+            <span class="presenter-divider"></span>
+            <span>B.Tech CSE</span>
+            <span class="presenter-divider"></span>
+            <span class="presenter-enroll">Enrolment No: 26048112007</span>
+          </div>
+          <div style="display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:4px;">
+            <button class="action-btn primary" id="btn-end-wb">
+              + Open White Page for Q&amp;A
+            </button>
+            <button class="action-btn" id="btn-end-restart">Restart Deck</button>
           </div>
         </div>
       </div>
@@ -769,7 +512,7 @@
       </button>
 
       <button class="dock-btn dock-counter" id="btn-counter" title="Slide Overview Grid (O)">
-        <span id="counter-text">01 / 10</span>
+        <span id="counter-text">01 / 07</span>
       </button>
 
       <button class="dock-btn icon-only" id="btn-next" title="Next Slide (Right Arrow / Space)" aria-label="Next Slide">
@@ -793,6 +536,10 @@
       <button class="dock-btn icon-only" id="btn-theme" title="Toggle OLED Dark / Classroom Light Mode (T)" aria-label="Toggle Theme">
         <svg id="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
         <svg id="icon-moon" style="display:none;" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+
+      <button class="dock-btn dock-quality" id="btn-quality" title="Cycle 3D Graphics Quality: Auto / Eco / Balanced / HD (Q)" aria-label="Graphics Quality">
+        <span id="quality-label">Auto</span>
       </button>
 
       <button class="dock-btn icon-only" id="btn-fs" title="Toggle Fullscreen (F)" aria-label="Toggle Fullscreen">

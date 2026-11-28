@@ -171,11 +171,14 @@ body.laser-active .wb-toolbar {
   display: flex;
   flex-direction: column;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
+  contain: layout style;
   transform: translate3d(38px, 0, 0) scale(0.985);
   transition:
-    opacity 0.5s var(--ease-spring),
-    transform 0.58s var(--ease-spring);
+    opacity 0.42s var(--ease-spring),
+    transform 0.48s var(--ease-spring),
+    visibility 0s linear 0.48s;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -186,8 +189,13 @@ body.laser-active .wb-toolbar {
 
 .slide.active {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
   transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    opacity 0.42s var(--ease-spring),
+    transform 0.48s var(--ease-spring),
+    visibility 0s;
   z-index: 10;
 }
 
@@ -1011,6 +1019,21 @@ input[type="range"]::-webkit-slider-thumb:hover {
   box-shadow: 0 0 18px var(--crimson-glow);
 }
 
+.dock-btn.dock-quality {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 11px;
+  color: var(--text-secondary);
+  background: var(--pill-bg);
+  border-color: var(--border);
+}
+
+.dock-btn.dock-quality:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+}
+
 .dock-divider {
   width: 1px;
   height: 20px;
@@ -1307,5 +1330,88 @@ input[type="range"]::-webkit-slider-thumb:hover {
   }
   .hero-card {
     padding: 24px 18px;
+  }
+}
+
+/* ==========================================================================
+   ADAPTIVE PERFORMANCE TIERS (LOW-END & BALANCED DEVICES)
+   Eliminates expensive multi-pass backdrop blurs over WebGL & heavy shadows
+   ========================================================================== */
+html.perf-medium .glass-card,
+html.perf-medium .hero-card,
+html.perf-medium .dock {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+html.perf-medium .hud-pill,
+html.perf-medium .hud-reset-btn,
+html.perf-medium .wb-toolbar,
+html.perf-medium .overview-modal {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html.perf-low .glass-card,
+html.perf-low .hero-card,
+html.perf-low .hud-pill,
+html.perf-low .hud-reset-btn,
+html.perf-low .dock,
+html.perf-low .overview-modal,
+html.perf-low .wb-toolbar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.perf-low[data-theme="dark"] .glass-card,
+html.perf-low[data-theme="dark"] .hero-card,
+html.perf-low[data-theme="dark"] .dock {
+  background: rgba(14, 17, 24, 0.94);
+}
+
+html.perf-low[data-theme="dark"] .hud-pill,
+html.perf-low[data-theme="dark"] .hud-reset-btn {
+  background: rgba(12, 15, 22, 0.92);
+}
+
+html.perf-low[data-theme="light"] .glass-card,
+html.perf-low[data-theme="light"] .hero-card,
+html.perf-low[data-theme="light"] .dock {
+  background: rgba(255, 255, 255, 0.96);
+}
+
+html.perf-low[data-theme="light"] .hud-pill,
+html.perf-low[data-theme="light"] .hud-reset-btn {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+html.perf-low .glass-card,
+html.perf-low .hero-card,
+html.perf-low .dock,
+html.perf-low .overview-sheet {
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+
+html.perf-low .slide {
+  transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+  transform: none;
+}
+
+html.perf-low .slide.prev-out {
+  transform: none;
+}
+
+html.perf-low .slide.active {
+  transition: opacity 0.2s ease, visibility 0s;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide,
+  .slide.active,
+  .top-progress-fill,
+  .overview-modal,
+  .overview-sheet {
+    transition-duration: 0.01ms !important;
   }
 }

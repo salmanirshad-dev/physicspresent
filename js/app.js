@@ -5,20 +5,12 @@ import {
   buildSlide3Scene,
   buildSlide4Scene
 } from './scenes/scenes-core.js';
-import {
-  buildSlide5Scene,
-  buildSlide6Scene,
-  buildSlide7Scene
-} from './scenes/scenes-medium-pump.js';
-import {
-  buildSlide8Scene,
-  buildSlide9Scene,
-  buildSlide10Scene
-} from './scenes/scenes-gain-resonator.js';
+import { buildSlide7Scene } from './scenes/scenes-medium-pump.js';
+import { buildSlide8Scene } from './scenes/scenes-gain-resonator.js';
 
 /**
- * LASERS — Presentation Deck Controller, 3D Engine Orchestrator,
- * Laser Pointer Overlay & Interactive Rough Whiteboard Engine
+ * LASERS — Presentation Deck Controller, Lazy 3D Engine Orchestrator,
+ * Laser Pointer Overlay & O(1) Incremental Rough Whiteboard Engine
  */
 
 const COLORS = { crimson: '#FF2D55' };
@@ -35,21 +27,37 @@ function showToast(message) {
 }
 
 // ============================================================================
-// 1. INITIALIZE SHARED 3D WEBGL2 PBR ENGINE & ALL 10 SCENES
+// 1. INITIALIZE SHARED WEBGL2 ENGINE & REGISTER LAZY SCENES
 // ============================================================================
-const engine3d = new OpticalEngine3D();
+const qualityLabelEl = document.getElementById('quality-label');
+function updateQualityBadge(profile, mode) {
+  if (!qualityLabelEl) return;
+  qualityLabelEl.textContent = mode === 'auto' ? `Auto · ${profile.label}` : profile.label;
+}
+
+const engine3d = new OpticalEngine3D({
+  onTierChange(profile, mode, isAutoStepDown) {
+    updateQualityBadge(profile, mode);
+    resizeLaserCanvas();
+    const active = slides[currentIndex];
+    if (active && active.type === 'whiteboard' && active.wbState) {
+      active.wbState.redraw();
+    }
+    if (isAutoStepDown) {
+      showToast(`Performance adjusted to ${profile.label} mode`);
+    }
+  }
+});
+
+updateQualityBadge(engine3d.profile, engine3d.qualityMode);
+
 engine3d.registerScene(0, buildSlide1Scene);
 engine3d.registerScene(1, buildSlide2Scene);
 engine3d.registerScene(2, buildSlide3Scene);
 engine3d.registerScene(3, buildSlide4Scene);
-engine3d.registerScene(4, buildSlide5Scene);
-engine3d.registerScene(5, buildSlide6Scene);
-engine3d.registerScene(6, buildSlide7Scene);
-engine3d.registerScene(7, buildSlide8Scene);
-engine3d.registerScene(8, buildSlide9Scene);
-engine3d.registerScene(9, buildSlide10Scene);
+engine3d.registerScene(4, buildSlide7Scene);
+engine3d.registerScene(5, buildSlide8Scene);
 
-// Wire all "Reset View" 3D HUD buttons
 document.querySelectorAll('.hud-reset-btn').forEach((btn) => {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -62,6 +70,11 @@ document.querySelectorAll('.hud-reset-btn').forEach((btn) => {
 // 2. DECK MANAGEMENT (10 CORE SLIDES + DYNAMIC WHITEBOARD SLIDES)
 // ============================================================================
 const stageEl = document.getElementById('slide-stage');
+const counterTextEl = document.getElementById('counter-text');
+const progressFillEl = document.getElementById('progress-fill');
+const overviewModal = document.getElementById('overview-modal');
+const overviewGrid = document.getElementById('overview-grid');
+
 const slides = [];
 let currentIndex = 0;
 let wbCounter = 0;
@@ -83,8 +96,8 @@ function updateDeckUI() {
   const total = slides.length;
   const curNum = String(currentIndex + 1).padStart(2, '0');
   const totNum = String(total).padStart(2, '0');
-  document.getElementById('counter-text').textContent = `${curNum} / ${totNum}`;
-  document.getElementById('progress-fill').style.width = `${((currentIndex + 1) / total) * 100}%`;
+  counterTextEl.textContent = `${curNum} / ${totNum}`;
+  progressFillEl.style.width = `${((currentIndex + 1) / total) * 100}%`;
 
   slides.forEach((s, idx) => {
     s.el.classList.remove('active', 'prev-out');
@@ -96,9 +109,13 @@ function updateDeckUI() {
   if (active && active.type === 'core' && active.viewportEl) {
     engine3d.attachToSlide(active.coreIndex, active.viewportEl);
     requestAnimationFrame(() => engine3d.resize());
-  } else if (active && active.type === 'whiteboard' && active.wbState) {
-    requestAnimationFrame(() => active.wbState.redraw());
+  } else {
+    engine3d.deactivate();
+    if (active && active.type === 'whiteboard' && active.wbState) {
+      requestAnimationFrame(() => active.wbState.redraw());
+    }
   }
+  syncLoopState();
 }
 
 function goToSlide(index) {
@@ -117,8 +134,36 @@ function prevSlide() {
 }
 
 // ============================================================================
-// 3. INTERACTIVE PURE WHITE PAGE (ROUGH USE WHITEBOARD)
+// 3. INTERACTIVE PURE WHITE PAGE (O(1) INCREMENTAL BACKING CANVAS)
 // ============================================================================
+function drawStrokeOnCtx(targetCtx, stroke, width, height) {
+  const pts = stroke.points;
+  if (!pts.length) return;
+  targetCtx.save();
+  targetCtx.lineCap = 'round';
+  targetCtx.lineJoin = 'round';
+  targetCtx.strokeStyle = stroke.eraser ? '#FFFFFF' : stroke.color;
+  targetCtx.lineWidth = stroke.eraser ? stroke.size * 3.8 : stroke.size;
+  targetCtx.beginPath();
+
+  if (pts.length === 1) {
+    targetCtx.arc(pts[0].x * width, pts[0].y * height, targetCtx.lineWidth / 2, 0, Math.PI * 2);
+    targetCtx.fillStyle = targetCtx.strokeStyle;
+    targetCtx.fill();
+  } else {
+    targetCtx.moveTo(pts[0].x * width, pts[0].y * height);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const xc = ((pts[i].x + pts[i + 1].x) / 2) * width;
+      const yc = ((pts[i].y + pts[i + 1].y) / 2) * height;
+      targetCtx.quadraticCurveTo(pts[i].x * width, pts[i].y * height, xc, yc);
+    }
+    const last = pts[pts.length - 1];
+    targetCtx.lineTo(last.x * width, last.y * height);
+    targetCtx.stroke();
+  }
+  targetCtx.restore();
+}
+
 function createWhiteboardSlide() {
   wbCounter += 1;
   const wbId = 'wb-' + Date.now() + '-' + wbCounter;
@@ -151,7 +196,14 @@ function createWhiteboardSlide() {
 
   stageEl.appendChild(section);
   const canvas = section.querySelector('.wb-canvas');
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  // Offscreen backing canvas caches background + dot grid + committed strokes
+  const committedCanvas = document.createElement('canvas');
+  const committedCtx = committedCanvas.getContext('2d', { alpha: false });
+
+  let cachedRect = { width: 0, height: 0, left: 0, top: 0 };
+  let drawRafPending = false;
 
   const wbState = {
     strokes: [],
@@ -161,68 +213,83 @@ function createWhiteboardSlide() {
     isEraser: false,
     showDots: false,
     isDrawing: false,
-    redraw() {
+    ensureMetrics(forceRebuild = false) {
       const rect = canvas.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
-        canvas.width = Math.round(rect.width * dpr);
-        canvas.height = Math.round(rect.height * dpr);
+      if (!rect.width || !rect.height) return false;
+      cachedRect = rect;
+      const dpr = engine3d.getCanvasDpr();
+      const targetW = Math.round(rect.width * dpr);
+      const targetH = Math.round(rect.height * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH || forceRebuild) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+        committedCanvas.width = targetW;
+        committedCanvas.height = targetH;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        committedCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return true;
       }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, rect.width, rect.height);
+      return false;
+    },
+    rebuildCommitted() {
+      if (!cachedRect.width || !cachedRect.height) return;
+      const { width, height } = cachedRect;
+      committedCtx.fillStyle = '#FFFFFF';
+      committedCtx.fillRect(0, 0, width, height);
 
       if (wbState.showDots) {
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+        committedCtx.fillStyle = 'rgba(15, 23, 42, 0.16)';
         const gap = 28;
-        for (let x = gap; x < rect.width; x += gap) {
-          for (let y = gap; y < rect.height; y += gap) {
-            ctx.beginPath();
-            ctx.arc(x, y, 1.15, 0, Math.PI * 2);
-            ctx.fill();
+        committedCtx.beginPath();
+        for (let x = gap; x < width; x += gap) {
+          for (let y = gap; y < height; y += gap) {
+            committedCtx.moveTo(x + 1.15, y);
+            committedCtx.arc(x, y, 1.15, 0, Math.PI * 2);
           }
         }
+        committedCtx.fill();
       }
 
-      const allStrokes = wbState.activeStroke ? [...wbState.strokes, wbState.activeStroke] : wbState.strokes;
-      for (const stroke of allStrokes) {
-        if (!stroke.points.length) continue;
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = stroke.eraser ? '#FFFFFF' : stroke.color;
-        ctx.lineWidth = stroke.eraser ? stroke.size * 3.8 : stroke.size;
-        ctx.beginPath();
-        const pts = stroke.points;
-        if (pts.length === 1) {
-          ctx.arc(pts[0].x * rect.width, pts[0].y * rect.height, ctx.lineWidth / 2, 0, Math.PI * 2);
-          ctx.fillStyle = ctx.strokeStyle;
-          ctx.fill();
-        } else {
-          ctx.moveTo(pts[0].x * rect.width, pts[0].y * rect.height);
-          for (let i = 1; i < pts.length - 1; i++) {
-            const xc = ((pts[i].x + pts[i + 1].x) / 2) * rect.width;
-            const yc = ((pts[i].y + pts[i + 1].y) / 2) * rect.height;
-            ctx.quadraticCurveTo(pts[i].x * rect.width, pts[i].y * rect.height, xc, yc);
-          }
-          const last = pts[pts.length - 1];
-          ctx.lineTo(last.x * rect.width, last.y * rect.height);
-          ctx.stroke();
-        }
-        ctx.restore();
+      for (let i = 0; i < wbState.strokes.length; i++) {
+        drawStrokeOnCtx(committedCtx, wbState.strokes[i], width, height);
       }
+    },
+    compositeFrame() {
+      if (!cachedRect.width || !cachedRect.height) return;
+      ctx.drawImage(committedCanvas, 0, 0, cachedRect.width, cachedRect.height);
+      if (wbState.activeStroke) {
+        drawStrokeOnCtx(ctx, wbState.activeStroke, cachedRect.width, cachedRect.height);
+      }
+    },
+    scheduleFrame() {
+      if (drawRafPending) return;
+      drawRafPending = true;
+      requestAnimationFrame(() => {
+        drawRafPending = false;
+        wbState.compositeFrame();
+      });
+    },
+    redraw() {
+      const sizeChanged = wbState.ensureMetrics(false);
+      if (sizeChanged || !committedCanvas.width) {
+        wbState.rebuildCommitted();
+      }
+      wbState.compositeFrame();
     }
   };
 
   function getNormPos(e) {
-    const rect = canvas.getBoundingClientRect();
-    return { x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height };
+    if (!cachedRect.width) cachedRect = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - cachedRect.left) / cachedRect.width,
+      y: (e.clientY - cachedRect.top) / cachedRect.height
+    };
   }
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     canvas.setPointerCapture(e.pointerId);
+    wbState.ensureMetrics(false);
     wbState.isDrawing = true;
     wbState.activeStroke = {
       color: wbState.color,
@@ -230,13 +297,13 @@ function createWhiteboardSlide() {
       eraser: wbState.isEraser,
       points: [getNormPos(e)]
     };
-    wbState.redraw();
+    wbState.compositeFrame();
   });
 
   canvas.addEventListener('pointermove', (e) => {
     if (!wbState.isDrawing || !wbState.activeStroke) return;
     wbState.activeStroke.points.push(getNormPos(e));
-    wbState.redraw();
+    wbState.scheduleFrame();
   });
 
   function finishStroke() {
@@ -244,9 +311,10 @@ function createWhiteboardSlide() {
     wbState.isDrawing = false;
     if (wbState.activeStroke && wbState.activeStroke.points.length) {
       wbState.strokes.push(wbState.activeStroke);
+      drawStrokeOnCtx(committedCtx, wbState.activeStroke, cachedRect.width, cachedRect.height);
     }
     wbState.activeStroke = null;
-    wbState.redraw();
+    wbState.compositeFrame();
   }
 
   canvas.addEventListener('pointerup', finishStroke);
@@ -284,17 +352,20 @@ function createWhiteboardSlide() {
   gridBtn.addEventListener('click', () => {
     wbState.showDots = !wbState.showDots;
     gridBtn.classList.toggle('active', wbState.showDots);
-    wbState.redraw();
+    wbState.rebuildCommitted();
+    wbState.compositeFrame();
   });
 
   toolbar.querySelector('[data-action="undo"]').addEventListener('click', () => {
     wbState.strokes.pop();
-    wbState.redraw();
+    wbState.rebuildCommitted();
+    wbState.compositeFrame();
   });
 
   toolbar.querySelector('[data-action="clear"]').addEventListener('click', () => {
     wbState.strokes = [];
-    wbState.redraw();
+    wbState.rebuildCommitted();
+    wbState.compositeFrame();
     showToast('Whiteboard cleared');
   });
 
@@ -326,7 +397,7 @@ function createWhiteboardSlide() {
 }
 
 // ============================================================================
-// 4. LASER POINTER FULLSCREEN OVERLAY
+// 4. LASER POINTER FULLSCREEN OVERLAY (PRE-RENDERED GLOW + IDLE ZERO-CLEAR)
 // ============================================================================
 const laserCanvas = document.getElementById('laser-overlay');
 const laserCtx = laserCanvas.getContext('2d');
@@ -334,8 +405,22 @@ let laserEnabled = false;
 let laserTrail = [];
 let laserPos = { x: -100, y: -100 };
 
+// Pre-render radial laser glow once onto a tiny offscreen canvas
+const laserGlowSprite = document.createElement('canvas');
+laserGlowSprite.width = 48;
+laserGlowSprite.height = 48;
+{
+  const gCtx = laserGlowSprite.getContext('2d');
+  const grad = gCtx.createRadialGradient(24, 24, 0, 24, 24, 24);
+  grad.addColorStop(0, COLORS.crimson);
+  grad.addColorStop(0.35, 'rgba(255,45,85,0.55)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  gCtx.fillStyle = grad;
+  gCtx.fillRect(0, 0, 48, 48);
+}
+
 function resizeLaserCanvas() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = engine3d.getCanvasDpr();
   laserCanvas.width = Math.round(window.innerWidth * dpr);
   laserCanvas.height = Math.round(window.innerHeight * dpr);
   laserCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -344,44 +429,39 @@ resizeLaserCanvas();
 
 window.addEventListener('pointermove', (e) => {
   if (!laserEnabled) return;
-  laserPos = { x: e.clientX, y: e.clientY };
+  laserPos.x = e.clientX;
+  laserPos.y = e.clientY;
   laserTrail.push({ x: e.clientX, y: e.clientY, born: performance.now() });
   if (laserTrail.length > 26) laserTrail.shift();
-});
+}, { passive: true });
 
 function renderLaserPointer(now) {
-  laserCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   if (!laserEnabled) return;
-  laserTrail = laserTrail.filter((pt) => now - pt.born < 240);
+  laserCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+  while (laserTrail.length && now - laserTrail[0].born >= 240) {
+    laserTrail.shift();
+  }
 
   if (laserTrail.length > 1) {
+    laserCtx.strokeStyle = COLORS.crimson;
+    laserCtx.lineCap = 'round';
     for (let i = 1; i < laserTrail.length; i++) {
       const p0 = laserTrail[i - 1];
       const p1 = laserTrail[i];
       const life = 1 - (now - p1.born) / 240;
-      laserCtx.save();
-      laserCtx.strokeStyle = COLORS.crimson;
       laserCtx.globalAlpha = life * 0.55;
       laserCtx.lineWidth = Math.max(1.5, life * 7);
-      laserCtx.lineCap = 'round';
       laserCtx.beginPath();
       laserCtx.moveTo(p0.x, p0.y);
       laserCtx.lineTo(p1.x, p1.y);
       laserCtx.stroke();
-      laserCtx.restore();
     }
+    laserCtx.globalAlpha = 1;
   }
 
   if (laserPos.x > -10) {
-    const grad = laserCtx.createRadialGradient(laserPos.x, laserPos.y, 0, laserPos.x, laserPos.y, 24);
-    grad.addColorStop(0, COLORS.crimson);
-    grad.addColorStop(0.35, 'rgba(255,45,85,0.55)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    laserCtx.fillStyle = grad;
-    laserCtx.beginPath();
-    laserCtx.arc(laserPos.x, laserPos.y, 24, 0, Math.PI * 2);
-    laserCtx.fill();
-
+    laserCtx.drawImage(laserGlowSprite, laserPos.x - 24, laserPos.y - 24, 48, 48);
     laserCtx.fillStyle = '#FFFFFF';
     laserCtx.beginPath();
     laserCtx.arc(laserPos.x, laserPos.y, 3.5, 0, Math.PI * 2);
@@ -390,13 +470,11 @@ function renderLaserPointer(now) {
 }
 
 // ============================================================================
-// 5. OVERVIEW MODAL, THEME, FULLSCREEN & KEYBOARD SHORTCUTS
+// 5. OVERVIEW MODAL, THEME, QUALITY MODE, FULLSCREEN & KEYBOARD SHORTCUTS
 // ============================================================================
-const overviewModal = document.getElementById('overview-modal');
-const overviewGrid = document.getElementById('overview-grid');
-
 function openOverview() {
   overviewGrid.innerHTML = '';
+  const frag = document.createDocumentFragment();
   slides.forEach((s, idx) => {
     const tile = document.createElement('button');
     tile.className = 'overview-tile' + (idx === currentIndex ? ' current' : '') + (s.type === 'whiteboard' ? ' wb-tile' : '');
@@ -409,15 +487,18 @@ function openOverview() {
       goToSlide(idx);
       closeOverview();
     });
-    overviewGrid.appendChild(tile);
+    frag.appendChild(tile);
   });
+  overviewGrid.appendChild(frag);
   overviewModal.classList.add('open');
   overviewModal.setAttribute('aria-hidden', 'false');
+  syncLoopState();
 }
 
 function closeOverview() {
   overviewModal.classList.remove('open');
   overviewModal.setAttribute('aria-hidden', 'true');
+  syncLoopState();
 }
 
 function toggleTheme() {
@@ -435,7 +516,24 @@ function toggleLaser() {
   document.body.classList.toggle('laser-active', laserEnabled);
   document.getElementById('btn-laser').classList.toggle('dock-active-crimson', laserEnabled);
   laserTrail = [];
+  if (!laserEnabled) {
+    laserCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  }
+  syncLoopState();
   showToast(laserEnabled ? 'Laser Pointer ON' : 'Laser Pointer OFF');
+}
+
+const QUALITY_CYCLE = ['auto', 'low', 'medium', 'high'];
+function cycleQualityMode() {
+  const idx = QUALITY_CYCLE.indexOf(engine3d.qualityMode);
+  const nextMode = QUALITY_CYCLE[(idx + 1) % QUALITY_CYCLE.length];
+  engine3d.setQualityMode(nextMode);
+  updateQualityBadge(engine3d.profile, nextMode);
+  showToast(
+    nextMode === 'auto'
+      ? `Graphics: Auto (${engine3d.profile.label})`
+      : `Graphics: ${engine3d.profile.label} Mode`
+  );
 }
 
 function toggleFullscreen() {
@@ -454,9 +552,11 @@ document.getElementById('btn-counter').addEventListener('click', openOverview);
 document.getElementById('btn-close-overview').addEventListener('click', closeOverview);
 overviewModal.addEventListener('click', (e) => { if (e.target === overviewModal) closeOverview(); });
 document.getElementById('btn-add-wb').addEventListener('click', createWhiteboardSlide);
-document.getElementById('s10-open-wb').addEventListener('click', createWhiteboardSlide);
-document.getElementById('s10-restart').addEventListener('click', () => goToSlide(0));
+document.getElementById('btn-end-wb').addEventListener('click', createWhiteboardSlide);
+document.getElementById('btn-end-restart').addEventListener('click', () => goToSlide(0));
 document.getElementById('btn-theme').addEventListener('click', toggleTheme);
+const qualityBtn = document.getElementById('btn-quality');
+if (qualityBtn) qualityBtn.addEventListener('click', cycleQualityMode);
 document.getElementById('btn-laser').addEventListener('click', toggleLaser);
 document.getElementById('btn-fs').addEventListener('click', toggleFullscreen);
 
@@ -478,6 +578,8 @@ window.addEventListener('keydown', (e) => {
     toggleLaser();
   } else if (e.key.toLowerCase() === 't') {
     toggleTheme();
+  } else if (e.key.toLowerCase() === 'q') {
+    cycleQualityMode();
   } else if (e.key.toLowerCase() === 'w') {
     createWhiteboardSlide();
   } else if (e.key.toLowerCase() === 'o') {
@@ -514,20 +616,56 @@ stageEl.addEventListener('touchend', (e) => {
   }
 }, { passive: true });
 
+let resizeTimer = null;
 window.addEventListener('resize', () => {
-  resizeLaserCanvas();
-  engine3d.resize();
-  const active = slides[currentIndex];
-  if (active && active.type === 'whiteboard' && active.wbState) active.wbState.redraw();
-});
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    resizeLaserCanvas();
+    engine3d.resize();
+    const active = slides[currentIndex];
+    if (active && active.type === 'whiteboard' && active.wbState) active.wbState.redraw();
+  }, 80);
+}, { passive: true });
 
 // ============================================================================
-// 6. MASTER 60FPS ANIMATION LOOP
+// 6. ADAPTIVE & VISIBILITY-AWARE ANIMATION LOOP
 // ============================================================================
-let lastTime = performance.now();
+let rafId = null;
+let lastRenderTime = performance.now();
+
+function shouldRunLoop() {
+  if (document.hidden) return false;
+  if (overviewModal.classList.contains('open')) return false;
+  const active = slides[currentIndex];
+  return Boolean((active && active.type === 'core' && active.viewportEl) || laserEnabled);
+}
+
+function syncLoopState() {
+  if (shouldRunLoop()) {
+    if (rafId === null) {
+      lastRenderTime = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+  } else if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+}
+
 function tick(now) {
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
-  lastTime = now;
+  if (!shouldRunLoop()) {
+    rafId = null;
+    return;
+  }
+
+  const fpsCap = engine3d.profile.fpsCap;
+  if (fpsCap < 60 && now - lastRenderTime < 1000 / fpsCap - 1.5) {
+    rafId = requestAnimationFrame(tick);
+    return;
+  }
+
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastRenderTime) / 1000));
+  lastRenderTime = now;
   const elapsed = now / 1000;
 
   try {
@@ -535,14 +673,17 @@ function tick(now) {
     if (active && active.type === 'core') {
       engine3d.renderFrame(dt, elapsed);
     }
-    renderLaserPointer(now);
+    if (laserEnabled) {
+      renderLaserPointer(now);
+    }
   } catch (err) {
     console.error('Render frame warning:', err);
   }
 
-  requestAnimationFrame(tick);
+  rafId = requestAnimationFrame(tick);
 }
+
+document.addEventListener('visibilitychange', syncLoopState);
 
 // Boot Presentation
 updateDeckUI();
-requestAnimationFrame(tick);

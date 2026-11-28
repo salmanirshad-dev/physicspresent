@@ -1,5 +1,6 @@
 import {
   PALETTE,
+  QUALITY_PROFILES,
   createOpticalBench,
   createMirrorAssembly,
   createVolumetricBeam,
@@ -20,21 +21,20 @@ import {
 // ============================================================================
 // SLIDE 1: HERO 3D OPTICAL CAVITY & RUBY LASER BENCH
 // ============================================================================
-export function buildSlide1Scene({ THREE, mats, isDark }) {
+export function buildSlide1Scene({ THREE, mats, isDark, profile = QUALITY_PROFILES.high, registerGlassMaterial }) {
+  const segScale = profile.segScale;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 60);
   camera.position.set(0.4, 1.35, 6.2);
   const target = new THREE.Vector3(0, -0.15, 0);
-  const lights = addStudioLighting(scene, isDark);
+  const lights = addStudioLighting(scene, isDark, profile);
 
   const root = new THREE.Group();
   scene.add(root);
 
-  // Precision Optical Breadboard Bench
-  root.add(createOpticalBench(12, 6, -1.65));
+  root.add(createOpticalBench(12, 6, -1.65, profile.anisotropy));
 
-  // Dual stainless-steel optical guide rails
-  const railGeo = new THREE.CylinderGeometry(0.045, 0.045, 7.6, 20);
+  const railGeo = new THREE.CylinderGeometry(0.045, 0.045, 7.6, Math.max(10, Math.round(18 * segScale)));
   railGeo.rotateZ(Math.PI / 2);
   [-0.58, 0.58].forEach((rz) => {
     const rail = new THREE.Mesh(railGeo, mats.stainlessSteel);
@@ -42,31 +42,32 @@ export function buildSlide1Scene({ THREE, mats, isDark }) {
     root.add(rail);
   });
 
-  // Synthetic Ruby Crystal Rod (Cr3+ : Al2O3)
   const rod = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.36, 0.36, 2.8, 40),
+    new THREE.CylinderGeometry(0.36, 0.36, 2.8, Math.max(18, Math.round(36 * segScale))),
     mats.rubyCrystal
   );
   rod.rotation.z = Math.PI / 2;
   rod.castShadow = true;
   root.add(rod);
 
-  // Machined Aluminum End-Clamps for the Ruby Rod
+  const collarGeo = new THREE.TorusGeometry(
+    0.39,
+    0.05,
+    Math.max(8, Math.round(14 * segScale)),
+    Math.max(16, Math.round(32 * segScale))
+  );
   [-1.38, 1.38].forEach((xPos) => {
-    const collar = new THREE.Mesh(
-      new THREE.TorusGeometry(0.39, 0.05, 16, 36),
-      mats.machinedAluminum
-    );
+    const collar = new THREE.Mesh(collarGeo, mats.machinedAluminum);
     collar.rotation.y = Math.PI / 2;
     collar.position.x = xPos;
     root.add(collar);
   });
 
-  // Helical Quartz Xenon Flashlamp wrapped around Ruby Rod
   const helixPts = [];
   const turns = 5.5;
-  for (let i = 0; i <= 140; i++) {
-    const u = i / 140;
+  const helixSteps = Math.max(56, Math.round(120 * segScale));
+  for (let i = 0; i <= helixSteps; i++) {
+    const u = i / helixSteps;
     const x = -1.25 + u * 2.5;
     const a = u * Math.PI * 2 * turns;
     helixPts.push(new THREE.Vector3(x, Math.cos(a) * 0.56, Math.sin(a) * 0.56));
@@ -75,26 +76,34 @@ export function buildSlide1Scene({ THREE, mats, isDark }) {
     color: 0xffd175,
     emissive: 0xf59e0b,
     emissiveIntensity: 0.9,
-    roughness: 0.12,
-    transmission: 0.45,
-    clearcoat: 1.0
+    roughness: 0.14,
+    transmission: profile.transmission ? 0.45 : 0,
+    clearcoat: profile.clearcoat ? 1.0 : 0,
+    transparent: !profile.transmission,
+    opacity: profile.transmission ? 1.0 : 0.88
   });
+  if (registerGlassMaterial) registerGlassMaterial(flashMat, 0.88, 0.45);
+
   const flashCoil = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(helixPts), 140, 0.048, 14, false),
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3(helixPts),
+      helixSteps,
+      0.048,
+      profile.tier === 'low' ? 7 : 10,
+      false
+    ),
     flashMat
   );
   root.add(flashCoil);
 
-  // Kinematic Mirror Mounts M1 (100%) and M2 (~95%)
-  const m1 = createMirrorAssembly({ radius: 0.68, isPartial: false, benchY: -1.65, mats });
+  const m1 = createMirrorAssembly({ radius: 0.68, isPartial: false, benchY: -1.65, mats, segScale });
   m1.position.x = -2.35;
   root.add(m1);
 
-  const m2 = createMirrorAssembly({ radius: 0.68, isPartial: true, benchY: -1.65, mats });
+  const m2 = createMirrorAssembly({ radius: 0.68, isPartial: true, benchY: -1.65, mats, segScale });
   m2.position.x = 2.35;
   root.add(m2);
 
-  // Faceted BK7 Optical Glass Prism on the right catching the beam
   const prism = new THREE.Mesh(
     new THREE.CylinderGeometry(0.55, 0.55, 0.9, 3),
     mats.opticalGlass
@@ -104,13 +113,11 @@ export function buildSlide1Scene({ THREE, mats, isDark }) {
   prism.castShadow = true;
   root.add(prism);
 
-  // Volumetric Crimson Laser Beam slicing through the cavity & prism
-  const beam = createVolumetricBeam({ length: 12.5, radius: 0.085, color: PALETTE.crimson });
+  const beam = createVolumetricBeam({ length: 12.5, radius: 0.085, color: PALETTE.crimson, segScale });
   beam.position.set(1.2, 0, 0);
   root.add(beam);
 
-  // Illuminated Optical Dust Motes floating in 3D space
-  const dustCount = 140;
+  const dustCount = Math.max(48, Math.round(140 * segScale));
   const dustPos = new Float32Array(dustCount * 3);
   for (let i = 0; i < dustCount; i++) {
     dustPos[i * 3] = (Math.random() - 0.5) * 11;
@@ -131,12 +138,13 @@ export function buildSlide1Scene({ THREE, mats, isDark }) {
   const dust = new THREE.Points(dustGeo, dustMat);
   root.add(dust);
 
-  // Smooth Mouse Parallax
   let mx = 0, my = 0, smx = 0, smy = 0;
+  let isActive = true;
   window.addEventListener('pointermove', (e) => {
+    if (!isActive) return;
     mx = (e.clientX / window.innerWidth - 0.5) * 2;
     my = (e.clientY / window.innerHeight - 0.5) * 2;
-  });
+  }, { passive: true });
 
   return {
     scene,
@@ -144,9 +152,12 @@ export function buildSlide1Scene({ THREE, mats, isDark }) {
     target,
     lights,
     enableOrbit: false,
+    onActivate() { isActive = true; },
+    onDeactivate() { isActive = false; },
     update(dt, t) {
-      smx += (mx - smx) * Math.min(1, dt * 3.5);
-      smy += (my - smy) * Math.min(1, dt * 3.5);
+      const lerpAlpha = Math.min(1, dt * 3.5);
+      smx += (mx - smx) * lerpAlpha;
+      smy += (my - smy) * lerpAlpha;
 
       camera.position.x = 0.4 + smx * 1.1 + Math.sin(t * 0.25) * 0.35;
       camera.position.y = 1.35 - smy * 0.55 + Math.cos(t * 0.22) * 0.14;
@@ -157,10 +168,10 @@ export function buildSlide1Scene({ THREE, mats, isDark }) {
       beam.userData.update(t, 1.0);
       lights.fill.intensity = 1.3 + 0.35 * Math.sin(t * 4.0);
 
-      // Drift dust gently along beam
       const arr = dustGeo.attributes.position.array;
+      const dx = dt * 0.22;
       for (let i = 0; i < dustCount; i++) {
-        arr[i * 3] += dt * 0.22;
+        arr[i * 3] += dx;
         if (arr[i * 3] > 5.5) arr[i * 3] = -5.5;
       }
       dustGeo.attributes.position.needsUpdate = true;
@@ -171,25 +182,24 @@ export function buildSlide1Scene({ THREE, mats, isDark }) {
 // ============================================================================
 // SLIDE 2: PROPERTIES OF LASER LIGHT (3D LASER HEAD VS. 3D TUNGSTEN BULB)
 // ============================================================================
-export function buildSlide2Scene({ THREE, mats, isDark }) {
+export function buildSlide2Scene({ THREE, mats, isDark, profile = QUALITY_PROFILES.high }) {
+  const segScale = profile.segScale;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 60);
   camera.position.set(0.3, 2.35, 6.6);
   const target = new THREE.Vector3(0, -0.1, 0);
-  const lights = addStudioLighting(scene, isDark);
+  const lights = addStudioLighting(scene, isDark, profile);
 
-  scene.add(createOpticalBench(10.5, 5.2, -1.55));
+  scene.add(createOpticalBench(10.5, 5.2, -1.55, profile.anisotropy));
 
   const state = { mode: 'laser', prop: 'mono' };
   const hudLabel = document.getElementById('hud-s2');
 
-  // --- LASER TRACK GROUP ---
   const laserGroup = new THREE.Group();
   scene.add(laserGroup);
 
-  // Machined Laser Diode Housing
   const laserBody = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.34, 0.38, 1.15, 32),
+    new THREE.CylinderGeometry(0.34, 0.38, 1.15, Math.max(16, Math.round(28 * segScale))),
     mats.anodizedBlack
   );
   laserBody.rotation.z = Math.PI / 2;
@@ -198,120 +208,109 @@ export function buildSlide2Scene({ THREE, mats, isDark }) {
   laserGroup.add(laserBody);
 
   const laserNozzle = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.26, 0.28, 28),
+    new THREE.CylinderGeometry(0.18, 0.26, 0.28, Math.max(14, Math.round(24 * segScale))),
     mats.machinedAluminum
   );
   laserNozzle.rotation.z = Math.PI / 2;
   laserNozzle.position.set(-2.72, 0, 0);
   laserGroup.add(laserNozzle);
 
-  // Pedestal post for Laser Housing
   const laserPost = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.075, 0.075, 1.35, 20),
+    new THREE.CylinderGeometry(0.075, 0.075, 1.35, Math.max(10, Math.round(18 * segScale))),
     mats.stainlessSteel
   );
   laserPost.position.set(-3.4, -0.82, 0);
   laserGroup.add(laserPost);
 
-  // Volumetric Coherent Laser Beam
-  const laserBeam = createVolumetricBeam({ length: 6.1, radius: 0.095, color: PALETTE.crimson });
+  const laserBeam = createVolumetricBeam({ length: 6.1, radius: 0.095, color: PALETTE.crimson, segScale });
   laserBeam.position.set(0.45, 0, 0);
   laserGroup.add(laserBeam);
 
-  // 3 Phase-Locked 3D Sinusoidal Wave Ribbons along the Laser Beam
+  const laserWaveCount = Math.max(42, Math.round(96 * segScale));
   const laserWaveLines = [];
-  const laserWaveOffsets = [-0.22, 0, 0.22];
-  laserWaveOffsets.forEach((zOff) => {
+  const laserWaveMat = new THREE.LineBasicMaterial({ color: PALETTE.crimson, transparent: true, opacity: 0.92 });
+  [-0.22, 0, 0.22].forEach((zOff) => {
     const geo = new THREE.BufferGeometry();
-    const pts = new Float32Array(96 * 3);
+    const pts = new Float32Array(laserWaveCount * 3);
     geo.setAttribute('position', new THREE.BufferAttribute(pts, 3));
-    const mat = new THREE.LineBasicMaterial({ color: PALETTE.crimson, transparent: true, opacity: 0.92 });
-    const line = new THREE.Line(geo, mat);
+    const line = new THREE.Line(geo, laserWaveMat);
     line.userData = { zOff };
     laserGroup.add(line);
     laserWaveLines.push(line);
   });
 
-  // Coherence Phase-Lock Glass Planes (visible when prop === 'coherence')
   const phasePlanes = new THREE.Group();
-  const planeMat = new THREE.MeshPhysicalMaterial({
+  const planeMat = new THREE.MeshStandardMaterial({
     color: PALETTE.cyan,
     emissive: 0x075985,
     emissiveIntensity: 0.45,
+    roughness: 0.2,
     transparent: true,
     opacity: 0.26,
     side: THREE.DoubleSide
   });
+  const planeGeo = new THREE.PlaneGeometry(0.02, 0.9);
   for (let i = 0; i < 4; i++) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(0.02, 0.9), planeMat);
+    const p = new THREE.Mesh(planeGeo, planeMat);
     p.rotation.y = Math.PI / 2;
     phasePlanes.add(p);
   }
   laserGroup.add(phasePlanes);
 
-  // Directionality Collimation Rails (visible when prop === 'direction')
   const colliRails = new THREE.Group();
   const railMat = new THREE.MeshStandardMaterial({
     color: PALETTE.emerald,
     emissive: PALETTE.emerald,
     emissiveIntensity: 1.2
   });
+  const colliGeo = new THREE.CylinderGeometry(0.015, 0.015, 6.0, 8);
   [-0.24, 0.24].forEach((dy) => {
-    const r = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 6.0, 12), railMat);
+    const r = new THREE.Mesh(colliGeo, railMat);
     r.rotation.z = Math.PI / 2;
     r.position.set(0.45, dy, 0);
     colliRails.add(r);
   });
   laserGroup.add(colliRails);
 
-  // Detector Target Screen (Brushed Dark Metal Plate)
-  const targetPlate = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 2.2, 2.0),
-    mats.anodizedBlack
-  );
+  const targetPlate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.2, 2.0), mats.anodizedBlack);
   targetPlate.position.set(3.55, 0, 0);
   targetPlate.receiveShadow = true;
   laserGroup.add(targetPlate);
 
-  // Intense Focal Spot on Target Screen
-  const focalSpot = createLuminousOrb(0.16, PALETTE.crimson);
+  const focalSpot = createLuminousOrb(0.16, PALETTE.crimson, profile);
   focalSpot.position.set(3.45, 0, 0);
   laserGroup.add(focalSpot);
 
-  // --- ORDINARY LIGHT TRACK GROUP (3D TUNGSTEN BULB) ---
   const ordGroup = new THREE.Group();
   scene.add(ordGroup);
 
-  // Brass Edison Screw Base
   const bulbBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.24, 0.21, 0.42, 24),
+    new THREE.CylinderGeometry(0.24, 0.21, 0.42, Math.max(12, Math.round(22 * segScale))),
     mats.polishedBrass
   );
   bulbBase.rotation.z = Math.PI / 2;
   bulbBase.position.set(-3.75, 0, 0);
   ordGroup.add(bulbBase);
 
-  // Refractive Glass Bulb Envelope
   const bulbGlass = new THREE.Mesh(
-    new THREE.SphereGeometry(0.42, 32, 32),
+    new THREE.SphereGeometry(0.42, Math.max(16, Math.round(28 * segScale)), Math.max(12, Math.round(22 * segScale))),
     mats.opticalGlass
   );
   bulbGlass.position.set(-3.2, 0, 0);
   ordGroup.add(bulbGlass);
 
-  // Glowing Tungsten Filament Core
-  const filament = createLuminousOrb(0.14, PALETTE.amber);
+  const filament = createLuminousOrb(0.14, PALETTE.amber, profile);
   filament.position.set(-3.2, 0, 0);
   ordGroup.add(filament);
 
   const bulbPost = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.075, 0.075, 1.3, 20),
+    new THREE.CylinderGeometry(0.075, 0.075, 1.3, Math.max(10, Math.round(18 * segScale))),
     mats.stainlessSteel
   );
   bulbPost.position.set(-3.75, -0.85, 0);
   ordGroup.add(bulbPost);
 
-  // Diverging Multi-Wavelength Random-Phase 3D Waves
+  const ordWaveCount = Math.max(36, Math.round(84 * segScale));
   const ordSpecs = [
     { color: PALETTE.crimson, ay: 0.22, az: 0.14, freq: 5.5, phase: 0.4 },
     { color: PALETTE.amber, ay: 0.10, az: -0.18, freq: 7.2, phase: 2.1 },
@@ -321,19 +320,19 @@ export function buildSlide2Scene({ THREE, mats, isDark }) {
   ];
   const ordLines = ordSpecs.map((spec) => {
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(84 * 3), 3));
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ordWaveCount * 3), 3));
     const mat = new THREE.LineBasicMaterial({ color: spec.color, transparent: true, opacity: 0.85 });
     const line = new THREE.Line(geo, mat);
-    line.userData = spec;
+    line.userData = {
+      ...spec,
+      tanY: Math.tan(spec.ay) * 0.72,
+      tanZ: Math.tan(spec.az) * 0.55
+    };
     ordGroup.add(line);
     return line;
   });
 
-  // Dim Wide Illumination Glow on Target Screen for Ordinary Light
-  const ordTargetPlate = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 2.2, 2.0),
-    mats.anodizedBlack
-  );
+  const ordTargetPlate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.2, 2.0), mats.anodizedBlack);
   ordTargetPlate.position.set(3.55, 0, 0);
   ordGroup.add(ordTargetPlate);
 
@@ -351,7 +350,6 @@ export function buildSlide2Scene({ THREE, mats, isDark }) {
   wideGlow.position.set(3.42, 0, 0);
   ordGroup.add(wideGlow);
 
-  // Wire Slide 2 Controls
   const modeBtns = document.querySelectorAll('#s2-mode-group .pill-btn');
   const focusBtns = document.querySelectorAll('#s2-focus-group .pill-btn');
   const propCards = document.querySelectorAll('#s2-prop-cards .feature-item');
@@ -415,46 +413,51 @@ export function buildSlide2Scene({ THREE, mats, isDark }) {
     target,
     lights,
     update(dt, t) {
-      const intensityMult = state.prop === 'intensity' ? 1.55 : 1.0;
-      laserBeam.userData.update(t, intensityMult);
-      const spotScale = state.prop === 'intensity' ? 1.45 + Math.sin(t * 8) * 0.15 : 1.0;
-      focalSpot.scale.setScalar(spotScale);
+      if (laserGroup.visible) {
+        const intensityMult = state.prop === 'intensity' ? 1.55 : 1.0;
+        laserBeam.userData.update(t, intensityMult);
+        const spotScale = state.prop === 'intensity' ? 1.45 + Math.sin(t * 8) * 0.15 : 1.0;
+        focalSpot.scale.setScalar(spotScale);
 
-      // Update phase-locked 3D sine waves
-      laserWaveLines.forEach((line) => {
-        const arr = line.geometry.attributes.position.array;
-        const zOff = line.userData.zOff;
-        for (let i = 0; i < 96; i++) {
-          const u = i / 95;
-          arr[i * 3] = -2.55 + u * 6.0;
-          arr[i * 3 + 1] = Math.sin(u * Math.PI * 10 - t * 7.0) * 0.2;
-          arr[i * 3 + 2] = zOff;
+        const invMax = 1 / (laserWaveCount - 1);
+        for (let l = 0; l < laserWaveLines.length; l++) {
+          const line = laserWaveLines[l];
+          const arr = line.geometry.attributes.position.array;
+          const zOff = line.userData.zOff;
+          for (let i = 0; i < laserWaveCount; i++) {
+            const u = i * invMax;
+            arr[i * 3] = -2.55 + u * 6.0;
+            arr[i * 3 + 1] = Math.sin(u * Math.PI * 10 - t * 7.0) * 0.2;
+            arr[i * 3 + 2] = zOff;
+          }
+          line.geometry.attributes.position.needsUpdate = true;
         }
-        line.geometry.attributes.position.needsUpdate = true;
-      });
 
-      // Move coherence wavefront planes in lockstep with crests
-      if (phasePlanes.visible) {
-        const shift = ((t * 7.0) % (Math.PI * 2)) / (Math.PI * 10);
-        phasePlanes.children.forEach((pl, idx) => {
-          const u = (shift + idx * 0.25) % 1;
-          pl.position.set(-2.55 + u * 6.0, 0, 0);
-        });
+        if (phasePlanes.visible) {
+          const shift = ((t * 7.0) % (Math.PI * 2)) / (Math.PI * 10);
+          for (let idx = 0; idx < phasePlanes.children.length; idx++) {
+            const u = (shift + idx * 0.25) % 1;
+            phasePlanes.children[idx].position.set(-2.55 + u * 6.0, 0, 0);
+          }
+        }
       }
 
-      // Update diverging ordinary waves
-      ordLines.forEach((line) => {
-        const { ay, az, freq, phase } = line.userData;
-        const arr = line.geometry.attributes.position.array;
-        for (let i = 0; i < 84; i++) {
-          const u = i / 83;
-          const dist = u * 6.2;
-          arr[i * 3] = -2.75 + dist;
-          arr[i * 3 + 1] = Math.tan(ay) * dist * 0.72 + Math.sin(u * Math.PI * freq - t * 6.0 + phase) * 0.14;
-          arr[i * 3 + 2] = Math.tan(az) * dist * 0.55;
+      if (ordGroup.visible) {
+        const invMaxOrd = 1 / (ordWaveCount - 1);
+        for (let l = 0; l < ordLines.length; l++) {
+          const line = ordLines[l];
+          const { tanY, tanZ, freq, phase } = line.userData;
+          const arr = line.geometry.attributes.position.array;
+          for (let i = 0; i < ordWaveCount; i++) {
+            const u = i * invMaxOrd;
+            const dist = u * 6.2;
+            arr[i * 3] = -2.75 + dist;
+            arr[i * 3 + 1] = tanY * dist + Math.sin(u * Math.PI * freq - t * 6.0 + phase) * 0.14;
+            arr[i * 3 + 2] = tanZ * dist;
+          }
+          line.geometry.attributes.position.needsUpdate = true;
         }
-        line.geometry.attributes.position.needsUpdate = true;
-      });
+      }
     }
   };
 }
@@ -462,20 +465,20 @@ export function buildSlide2Scene({ THREE, mats, isDark }) {
 // ============================================================================
 // SLIDE 3: LIGHT–MATTER INTERACTIONS (3D QUANTUM ENERGY MANIFOLD)
 // ============================================================================
-export function buildSlide3Scene({ THREE, mats, isDark }) {
+export function buildSlide3Scene({ THREE, mats, isDark, profile = QUALITY_PROFILES.high }) {
+  const segScale = profile.segScale;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 16 / 9, 0.1, 60);
   camera.position.set(0.4, 1.5, 6.2);
   const target = new THREE.Vector3(0, 0.05, 0);
-  const lights = addStudioLighting(scene, isDark);
+  const lights = addStudioLighting(scene, isDark, profile);
 
-  scene.add(createOpticalBench(9.5, 4.8, -1.75));
+  scene.add(createOpticalBench(9.5, 4.8, -1.75, profile.anisotropy));
 
   const yE2 = 1.05;
   const yE1 = -0.85;
 
-  // Sculpted Translucent Glass Energy Platforms (E1 & E2)
-  const platGeo = new THREE.CylinderGeometry(1.55, 1.62, 0.11, 48);
+  const platGeo = new THREE.CylinderGeometry(1.55, 1.62, 0.11, Math.max(20, Math.round(42 * segScale)));
   const platE1 = new THREE.Mesh(platGeo, mats.glassShelfCyan);
   platE1.position.y = yE1;
   scene.add(platE1);
@@ -484,19 +487,17 @@ export function buildSlide3Scene({ THREE, mats, isDark }) {
   platE2.position.y = yE2;
   scene.add(platE2);
 
-  // Titanium Corner Support Pillars
-  const pillarGeo = new THREE.CylinderGeometry(0.045, 0.045, 2.75, 16);
+  const pillarGeo = new THREE.CylinderGeometry(0.045, 0.045, 2.75, Math.max(10, Math.round(14 * segScale)));
   [[-1.35, -0.8], [1.35, -0.8]].forEach(([px, pz]) => {
     const col = new THREE.Mesh(pillarGeo, mats.stainlessSteel);
     col.position.set(px, -0.25, pz);
     scene.add(col);
   });
 
-  // 3D Bohr Atom Assembly (Nucleus + Orbiting Valence Electron + Rings)
   const atomGroup = new THREE.Group();
   scene.add(atomGroup);
 
-  const atomCore = createLuminousOrb(0.24, PALETTE.cyan);
+  const atomCore = createLuminousOrb(0.24, PALETTE.cyan, profile);
   atomGroup.add(atomCore);
 
   const ringMat = new THREE.MeshStandardMaterial({
@@ -506,23 +507,23 @@ export function buildSlide3Scene({ THREE, mats, isDark }) {
     transparent: true,
     opacity: 0.65
   });
-  const orbit1 = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.015, 12, 48), ringMat);
+  const orbitGeo = new THREE.TorusGeometry(0.52, 0.015, 8, Math.max(24, Math.round(44 * segScale)));
+  const orbit1 = new THREE.Mesh(orbitGeo, ringMat);
   orbit1.rotation.x = Math.PI / 3;
   atomGroup.add(orbit1);
 
-  const orbit2 = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.015, 12, 48), ringMat);
+  const orbit2 = new THREE.Mesh(orbitGeo, ringMat);
   orbit2.rotation.y = Math.PI / 3;
   orbit2.rotation.x = -Math.PI / 4;
   atomGroup.add(orbit2);
 
-  // 3D Photon Wavepackets
-  const photonIn = createPhotonPacket3D(PALETTE.cyan, 1.25, 0.13, 3);
+  const photonIn = createPhotonPacket3D(PALETTE.cyan, 1.25, 0.13, 3, profile.tier);
   scene.add(photonIn);
 
-  const photonClone1 = createPhotonPacket3D(PALETTE.crimson, 1.25, 0.13, 3);
+  const photonClone1 = createPhotonPacket3D(PALETTE.crimson, 1.25, 0.13, 3, profile.tier);
   scene.add(photonClone1);
 
-  const photonClone2 = createPhotonPacket3D(PALETTE.crimson, 1.25, 0.13, 3);
+  const photonClone2 = createPhotonPacket3D(PALETTE.crimson, 1.25, 0.13, 3, profile.tier);
   scene.add(photonClone2);
 
   const modes = ['absorption', 'spontaneous', 'stimulated'];
@@ -679,17 +680,17 @@ export function buildSlide3Scene({ THREE, mats, isDark }) {
 // ============================================================================
 // SLIDE 4: MAIN COMPONENTS OF A LASER (3D INTERACTIVE CUTAWAY RIG)
 // ============================================================================
-export function buildSlide4Scene({ THREE, mats, isDark }) {
+export function buildSlide4Scene({ THREE, mats, isDark, profile = QUALITY_PROFILES.high, registerGlassMaterial }) {
+  const segScale = profile.segScale;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.1, 60);
   camera.position.set(1.2, 1.9, 6.2);
   const target = new THREE.Vector3(0.2, -0.1, 0);
-  const lights = addStudioLighting(scene, isDark);
+  const lights = addStudioLighting(scene, isDark, profile);
 
-  scene.add(createOpticalBench(11, 5.4, -1.65));
+  scene.add(createOpticalBench(11, 5.4, -1.65, profile.anisotropy));
 
-  // Precision Twin Optical Rails
-  const railGeo = new THREE.CylinderGeometry(0.05, 0.05, 7.2, 20);
+  const railGeo = new THREE.CylinderGeometry(0.05, 0.05, 7.2, Math.max(10, Math.round(18 * segScale)));
   railGeo.rotateZ(Math.PI / 2);
   [-0.65, 0.65].forEach((rz) => {
     const r = new THREE.Mesh(railGeo, mats.stainlessSteel);
@@ -697,21 +698,23 @@ export function buildSlide4Scene({ THREE, mats, isDark }) {
     scene.add(r);
   });
 
-  // 1. ACTIVE MEDIUM SUBSYSTEM
   const mediumGroup = new THREE.Group();
   scene.add(mediumGroup);
 
+  const rubyRodMat = mats.rubyCrystal.clone();
+  if (registerGlassMaterial) registerGlassMaterial(rubyRodMat, 0.78, 0.84);
   const rubyRod = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.38, 0.38, 2.75, 42),
-    mats.rubyCrystal.clone()
+    new THREE.CylinderGeometry(0.38, 0.38, 2.75, Math.max(18, Math.round(38 * segScale))),
+    rubyRodMat
   );
   rubyRod.rotation.z = Math.PI / 2;
   rubyRod.castShadow = true;
   mediumGroup.add(rubyRod);
 
+  const ionCount = Math.max(10, Math.round(20 * segScale));
   const crIons = [];
-  for (let i = 0; i < 20; i++) {
-    const ion = createLuminousOrb(0.055, PALETTE.crimson);
+  for (let i = 0; i < ionCount; i++) {
+    const ion = createLuminousOrb(0.055, PALETTE.crimson, profile);
     ion.position.set(
       -1.15 + Math.random() * 2.3,
       (Math.random() - 0.5) * 0.45,
@@ -722,42 +725,43 @@ export function buildSlide4Scene({ THREE, mats, isDark }) {
     crIons.push(ion);
   }
 
-  // 2. PUMPING SYSTEM SUBSYSTEM (Helical Xenon Flashlamp + Cutaway Gold Reflector)
   const pumpGroup = new THREE.Group();
   scene.add(pumpGroup);
 
   const hPts = [];
-  for (let i = 0; i <= 150; i++) {
-    const u = i / 150;
+  const helixSteps = Math.max(64, Math.round(135 * segScale));
+  for (let i = 0; i <= helixSteps; i++) {
+    const u = i / helixSteps;
     const x = -1.25 + u * 2.5;
     const a = u * Math.PI * 12;
     hPts.push(new THREE.Vector3(x, Math.cos(a) * 0.58, Math.sin(a) * 0.58));
   }
-  const flashMat = new THREE.MeshPhysicalMaterial({
+  const flashMat = new THREE.MeshStandardMaterial({
     color: 0xffe094,
     emissive: 0xf59e0b,
     emissiveIntensity: 1.0,
-    roughness: 0.14,
-    clearcoat: 1.0
+    roughness: 0.16
   });
   const flashTube = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(hPts), 150, 0.052, 14, false),
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3(hPts),
+      helixSteps,
+      0.052,
+      profile.tier === 'low' ? 7 : 10,
+      false
+    ),
     flashMat
   );
   pumpGroup.add(flashTube);
 
-  // Brass electrode terminals
+  const capGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.25, Math.max(10, Math.round(16 * segScale)));
   [-1.32, 1.32].forEach((ex) => {
-    const cap = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.08, 0.25, 18),
-      mats.polishedBrass
-    );
+    const cap = new THREE.Mesh(capGeo, mats.polishedBrass);
     cap.position.set(ex, 0.58, 0);
     pumpGroup.add(cap);
   });
 
-  // Cutaway Half-Cylinder Gold-Plated Reflector Housing (behind the coil so front is open!)
-  const housingMat = new THREE.MeshPhysicalMaterial({
+  const housingMat = new THREE.MeshStandardMaterial({
     color: 0xd9a84e,
     metalness: 0.88,
     roughness: 0.22,
@@ -766,39 +770,45 @@ export function buildSlide4Scene({ THREE, mats, isDark }) {
     opacity: 0.52
   });
   const reflector = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.84, 0.84, 2.9, 36, 1, true, Math.PI * 0.65, Math.PI * 1.15),
+    new THREE.CylinderGeometry(
+      0.84,
+      0.84,
+      2.9,
+      Math.max(16, Math.round(32 * segScale)),
+      1,
+      true,
+      Math.PI * 0.65,
+      Math.PI * 1.15
+    ),
     housingMat
   );
   reflector.rotation.z = Math.PI / 2;
   pumpGroup.add(reflector);
 
-  // 3. OPTICAL RESONATOR SUBSYSTEM (M1 100% & M2 ~95%)
   const resonatorGroup = new THREE.Group();
   scene.add(resonatorGroup);
 
-  const m1 = createMirrorAssembly({ radius: 0.72, isPartial: false, benchY: -1.65, mats });
+  const m1 = createMirrorAssembly({ radius: 0.72, isPartial: false, benchY: -1.65, mats, segScale });
   m1.position.x = -2.15;
   resonatorGroup.add(m1);
 
-  const m2 = createMirrorAssembly({ radius: 0.72, isPartial: true, benchY: -1.65, mats });
+  const m2 = createMirrorAssembly({ radius: 0.72, isPartial: true, benchY: -1.65, mats, segScale });
   m2.position.x = 2.15;
   resonatorGroup.add(m2);
 
-  // Bouncing Intracavity Photons
-  const cavityPhotons = Array.from({ length: 10 }, (_, i) => {
-    const orb = createLuminousOrb(0.048, PALETTE.white);
-    orb.position.set(-1.8 + (i / 10) * 3.6, (Math.random() - 0.5) * 0.26, (Math.random() - 0.5) * 0.26);
+  const photonCount = Math.max(5, Math.round(10 * segScale));
+  const cavityPhotons = Array.from({ length: photonCount }, (_, i) => {
+    const orb = createLuminousOrb(0.048, PALETTE.white, profile);
+    orb.position.set(-1.8 + (i / photonCount) * 3.6, (Math.random() - 0.5) * 0.26, (Math.random() - 0.5) * 0.26);
     orb.userData.dir = i % 2 === 0 ? 1 : -1;
     scene.add(orb);
     return orb;
   });
 
-  // Intense Coherent Output Beam exiting M2
-  const outBeam = createVolumetricBeam({ length: 4.4, radius: 0.085, color: PALETTE.crimson });
+  const outBeam = createVolumetricBeam({ length: 4.4, radius: 0.085, color: PALETTE.crimson, segScale });
   outBeam.position.set(4.35, 0, 0);
   scene.add(outBeam);
 
-  // Interactive Focus Logic with Smooth Camera Transitions
   const state = { part: 'all', desiredCam: null, desiredTarget: null };
   const pills = document.querySelectorAll('#s4-part-pills .pill-btn');
   const cards = document.querySelectorAll('#s4-comp-cards .feature-item');
@@ -849,9 +859,10 @@ export function buildSlide4Scene({ THREE, mats, isDark }) {
       }
     });
 
-    // Visually emphasize selected subsystem
-    rubyRod.material.opacity = (p === 'all' || p === 'medium') ? 1.0 : 0.25;
-    rubyRod.material.transparent = p !== 'all' && p !== 'medium';
+    const rubyFocused = p === 'all' || p === 'medium';
+    const baseRubyOpacity = rubyRodMat.transmission > 0 ? 1.0 : 0.78;
+    rubyRodMat.opacity = rubyFocused ? baseRubyOpacity : 0.25;
+    rubyRodMat.transparent = !rubyFocused || rubyRodMat.transmission === 0;
     flashMat.opacity = (p === 'all' || p === 'pump') ? 1.0 : 0.18;
     flashMat.transparent = p !== 'all' && p !== 'pump';
     housingMat.opacity = (p === 'all' || p === 'pump') ? 0.52 : 0.1;
@@ -866,10 +877,10 @@ export function buildSlide4Scene({ THREE, mats, isDark }) {
     target,
     lights,
     update(dt, t, controls) {
-      // Smoothly glide camera on button click, then release for user orbit
       if (state.desiredCam && controls) {
-        camera.position.lerp(state.desiredCam, Math.min(1, dt * 4.5));
-        controls.target.lerp(state.desiredTarget, Math.min(1, dt * 4.5));
+        const alpha = Math.min(1, dt * 4.5);
+        camera.position.lerp(state.desiredCam, alpha);
+        controls.target.lerp(state.desiredTarget, alpha);
         if (camera.position.distanceTo(state.desiredCam) < 0.05) {
           state.desiredCam = null;
         }
@@ -878,16 +889,18 @@ export function buildSlide4Scene({ THREE, mats, isDark }) {
       flashMat.emissiveIntensity = (state.part === 'pump' ? 1.6 : 0.9) + 0.4 * Math.sin(t * 5.0);
       outBeam.userData.update(t, 1.05);
 
-      crIons.forEach((ion) => {
-        const s = 0.8 + 0.35 * Math.sin(t * 4.5 + ion.userData.phase);
-        ion.scale.setScalar(s);
-      });
+      for (let i = 0; i < crIons.length; i++) {
+        const ion = crIons[i];
+        ion.scale.setScalar(0.8 + 0.35 * Math.sin(t * 4.5 + ion.userData.phase));
+      }
 
-      cavityPhotons.forEach((ph) => {
-        ph.position.x += ph.userData.dir * dt * 4.2;
+      const step = dt * 4.2;
+      for (let i = 0; i < cavityPhotons.length; i++) {
+        const ph = cavityPhotons[i];
+        ph.position.x += ph.userData.dir * step;
         if (ph.position.x > 2.02) { ph.position.x = 2.02; ph.userData.dir = -1; }
         if (ph.position.x < -2.02) { ph.position.x = -2.02; ph.userData.dir = 1; }
-      });
+      }
     }
   };
 }
